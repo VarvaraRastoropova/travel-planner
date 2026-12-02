@@ -11,6 +11,7 @@ groq:
   base-url: https://api.groq.com/openai/v1
   api-key: ${GROQ_API_KEY:}
   model: qwen/qwen3.8-27b
+  max-completion-tokens: 512
 
 geoapify:
   base-url: https://api.geoapify.com

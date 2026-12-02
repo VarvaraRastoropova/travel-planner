@@ -45,7 +45,7 @@ docker  compose  down
 Для анализа текста используйте `POST /api/recommendations/context`. Если город не указан, передайте `latitude` и `longitude`.
 
 ## Тесты
-Требуются Java 21 и запущенный Docker Desktop. Команды выполняются из папки `server`.
+Для тестов нужны Java 25 и запущенный Docker Desktop. Команды выполняются из папки `server`.
 
 Проверки API и настоящего PostgreSQL во временном контейнере, без обращения к внешним API:
 ```bash

@@ -1,6 +1,6 @@
 package ru.travelplanner
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
@@ -40,7 +40,7 @@ class DatabaseIntegrationTest {
     private lateinit var mockMvc: MockMvc
 
     @Autowired
-    private lateinit var objectMapper: ObjectMapper
+    private lateinit var objectMapper: JsonMapper
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -71,7 +71,7 @@ class DatabaseIntegrationTest {
 
         val tripId = objectMapper.readTree(
             response.response.contentAsString
-        ).path("id").asText()
+        ).path("id").asString()
 
         mockMvc.perform(get("/api/trips/$tripId"))
             .andExpect(status().isOk)

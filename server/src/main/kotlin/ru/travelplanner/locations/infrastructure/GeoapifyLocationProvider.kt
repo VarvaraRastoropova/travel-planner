@@ -1,6 +1,6 @@
 package ru.travelplanner.locations.infrastructure
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import ru.travelplanner.infrastructure.createHttpClient
@@ -89,9 +89,9 @@ class GeoapifyLocationProvider(
             throw ExternalServiceException("Error: Geoapify returned an invalid place search response.")
         }
 
-        return features.map { feature ->
+        return features.asSequence().map { feature ->
             toLocation(feature.path("properties"))
-        }
+        }.toList()
     }
 
     private fun requestLocations(path: String, parameters: Map<String, String>): List<FoundLocation> {
@@ -124,16 +124,16 @@ class GeoapifyLocationProvider(
             throw ExternalServiceException("Error: Geoapify returned an invalid response.")
         }
 
-        return results.map { result ->
+        return results.asSequence().map { result ->
             toLocation(result)
-        }
+        }.toList()
     }
 
     private fun toLocation(result: JsonNode): FoundLocation {
-        val id = result.path("place_id").asText("")
-        val address = result.path("formatted").asText("")
-        val name = result.path("name").asText("")
-            .ifBlank { result.path("city").asText("") }
+        val id = result.path("place_id").asString("")
+        val address = result.path("formatted").asString("")
+        val name = result.path("name").asString("")
+            .ifBlank { result.path("city").asString("") }
             .ifBlank { address }
 
         if (

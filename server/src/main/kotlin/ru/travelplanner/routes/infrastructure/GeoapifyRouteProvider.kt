@@ -1,6 +1,6 @@
 package ru.travelplanner.routes.infrastructure
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import ru.travelplanner.infrastructure.createHttpClient
@@ -75,21 +75,20 @@ class GeoapifyRouteProvider(
         val coordinates = geometry.path("coordinates")
 
         if (
-            geometry.path("type").asText() != "MultiLineString" ||
-            !coordinates.isArray || coordinates.isEmpty()
+            geometry.path("type").asString() != "MultiLineString" || !coordinates.isArray || coordinates.isEmpty()
         ) {
             throw ExternalServiceException("Error: Geoapify returned invalid route geometry.")
         }
 
-        val paths = coordinates.map { line ->
+        val paths = coordinates.asSequence().map { line ->
             if (!line.isArray || line.size() < 2) {
                 throw ExternalServiceException("Error: Geoapify returned an invalid route line.")
             }
 
-            line.map { coordinate ->
+            line.asSequence().map { coordinate ->
                 RouteHelper.toRoutePoint(coordinate)
-            }
-        }
+            }.toList()
+        }.toList()
 
         return CalculatedRoute(distanceMeters = distanceMeters, durationSeconds = durationSeconds, paths = paths)
     }

@@ -1,8 +1,8 @@
 package ru.travelplanner.recommendations.infrastructure
 
-import com.fasterxml.jackson.core.JsonProcessingException
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
@@ -18,7 +18,8 @@ class GroqPreferenceParser(
     @Value("\${groq.base-url}") baseUrl: String,
     @Value("\${groq.api-key}") private val apiKey: String,
     @Value("\${groq.model}") private val model: String,
-    private val objectMapper: ObjectMapper
+    @Value("\${groq.max-completion-tokens}") private val maxCompletionTokens: Int,
+    private val objectMapper: JsonMapper
 ) : PreferenceParser {
     private val client = createHttpClient(baseUrl)
 
@@ -59,7 +60,7 @@ class GroqPreferenceParser(
             ),
             "response_format" to mapOf("type" to "json_object"),
             "temperature" to 0,
-            "max_completion_tokens" to 2048
+            "max_completion_tokens" to maxCompletionTokens
         )
 
         if (model.startsWith("qwen/")) {
@@ -77,11 +78,11 @@ class GroqPreferenceParser(
 
             val choice = response?.path("choices")?.path(0)
 
-            if (choice?.path("finish_reason")?.asText() != "stop") {
+            if (choice?.path("finish_reason")?.asString() != "stop") {
                 throw ExternalServiceException("Error: Groq did not return a complete response.")
             }
 
-            val content = choice.path("message").path("content").asText()
+            val content = choice.path("message").path("content").asString()
 
             if (content.isBlank()) {
                 throw ExternalServiceException("Error: Groq returned an empty response.")
@@ -106,7 +107,7 @@ class GroqPreferenceParser(
             )
         } catch (_: RestClientException) {
             throw ExternalServiceException("Error: Could not communicate with Groq.")
-        } catch (_: JsonProcessingException) {
+        } catch (_: JacksonException) {
             throw ExternalServiceException("Error: Groq returned an invalid response format.")
         }
     }

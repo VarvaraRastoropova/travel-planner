@@ -1,6 +1,6 @@
 package ru.travelplanner
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.client.TestRestTemplate
-import org.springframework.http.HttpStatus
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient
+import org.springframework.test.web.servlet.client.RestTestClient
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import ru.travelplanner.routes.domain.RoutePoint
@@ -23,14 +23,15 @@ import ru.travelplanner.trips.domain.TripRepository
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["geoapify.api-key=\${GEOAPIFY_API_KEY}"]
 )
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 @Tag("external")
 class GeoapifyIntegrationTest {
     @Autowired
-    private lateinit var client: TestRestTemplate
+    private lateinit var client: RestTestClient
 
     @Autowired
-    private lateinit var objectMapper: ObjectMapper
+    private lateinit var objectMapper: JsonMapper
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
@@ -53,16 +54,16 @@ class GeoapifyIntegrationTest {
 
     @Test
     fun calculatesRealWalkingRouteWithoutSaving() {
-        val response = client.postForEntity(
-            "/api/routes/calculate",
-            mapOf("points" to points),
-            String::class.java
-        )
-
-        assertEquals(HttpStatus.OK, response.statusCode, response.body)
+        val response = client.post()
+            .uri("/api/routes/calculate")
+            .body(mapOf("points" to points))
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
 
         val preview = objectMapper.readValue(
-            requireNotNull(response.body),
+            requireNotNull(response.responseBody),
             CalculatedRoute::class.java
         )
 
@@ -90,16 +91,16 @@ class GeoapifyIntegrationTest {
             "points" to points
         )
 
-        val response = client.postForEntity(
-            "/api/trips/${trip.id}/routes",
-            request,
-            String::class.java
-        )
-
-        assertEquals(HttpStatus.CREATED, response.statusCode, response.body)
+        val response = client.post()
+            .uri("/api/trips/${trip.id}/routes")
+            .body(request)
+            .exchange()
+            .expectStatus().isCreated
+            .expectBody(String::class.java)
+            .returnResult()
 
         val createdRoute = objectMapper.readValue(
-            requireNotNull(response.body),
+            requireNotNull(response.responseBody),
             SavedRoute::class.java
         )
 
@@ -113,15 +114,15 @@ class GeoapifyIntegrationTest {
             routeRepository.findById(trip.id, createdRoute.id)
         )
 
-        val readResponse = client.getForEntity(
-            "/api/trips/${trip.id}/routes/${createdRoute.id}",
-            String::class.java
-        )
-
-        assertEquals(HttpStatus.OK, readResponse.statusCode, readResponse.body)
+        val readResponse = client.get()
+            .uri("/api/trips/${trip.id}/routes/${createdRoute.id}")
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
 
         val loadedRoute = objectMapper.readValue(
-            requireNotNull(readResponse.body),
+            requireNotNull(readResponse.responseBody),
             SavedRoute::class.java
         )
 

@@ -1,6 +1,6 @@
 package ru.travelplanner.helpers
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 import ru.travelplanner.errors.ExternalServiceException
 import ru.travelplanner.routes.domain.RoutePoint
 

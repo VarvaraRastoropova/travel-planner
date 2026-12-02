@@ -1,6 +1,6 @@
 package ru.travelplanner.routes.infrastructure
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
@@ -14,7 +14,7 @@ import java.sql.Timestamp
 import java.util.UUID
 
 @Repository
-class JdbcRouteRepository(private val jdbcTemplate: JdbcTemplate, private val objectMapper: ObjectMapper) : RouteRepository {
+class JdbcRouteRepository(private val jdbcTemplate: JdbcTemplate, private val objectMapper: JsonMapper) : RouteRepository {
     @Transactional
     override fun save(route: SavedRoute): SavedRoute {
         val trips = jdbcTemplate.query(
