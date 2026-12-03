@@ -1,0 +1,24 @@
+[versions]
+spring-boot = "4.2.0"
+kotlin = "2.4.21"
+springdoc = "3.2.1"
+
+[libraries]
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-web = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+
+jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+liquibase = { module = "org.springframework.boot:spring-boot-starter-liquibase" }
+postgresql = { module = "org.postgresql:postgresql" }
+
+springdoc = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
