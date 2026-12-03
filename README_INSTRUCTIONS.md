@@ -2,19 +2,21 @@
 
 ## Реализовано
 
+- Регистрация, вход, выход и просмотр профиля. Доступ только к своим поездкам и маршрутам.
 - Создание, просмотр, переименование и удаление поездок.
-- Анализ пожеланий пользователя через Groq.
-- Определение города по переданным координатам.
-- Поиск городов, ориентиров и ближайших мест через Geoapify.
-- Расчёт пешего маршрута: расстояние, время ходьбы и линия пути.
-- Сохранение маршрутов в PostgreSQL и их повторное открытие.
-- Валидация запросов, обработка ошибок и контроль версии при изменении поездки.
-
-Автоматический подбор маршрута по интересам, авторизация и клиентский интерфейс пока не реализованы.
+- Создание, сохранение, редактирование и удаление маршрутов, изменение порядка точек.
+- Анализ пожеланий через Groq, определение города по координатам и поиск мест через Geoapify.
+- Автоматический подбор маршрута по интересам с учётом времени, расстояния и обязательных мест из текста.
+- Расчёт расстояния, времени ходьбы и линии пути, хранение данных в PostgreSQL.
+- Три сервиса с взаимодействием через gRPC, фоновая генерация через Kafka и параллельный поиск мест с корутинами.
+- Валидация запросов, обработка ошибок и контроль версии при изменении поездок и маршрутов.
 
 ## Запуск
-Нужны Docker Desktop и ключи API Groq и Geoapify.
+
+Нужны запущенный Docker Desktop и ключи API Groq и Geoapify.
+
 Создайте `.env` в корне проекта:
+
 ```dotenv
 POSTGRES_DB=travel_planner
 POSTGRES_USER=travel
@@ -23,41 +25,58 @@ POSTGRES_PASSWORD=your_password
 GROQ_API_KEY=your_groq_key
 GEOAPIFY_API_KEY=your_geoapify_key
 ```
-Запустите из корня проекта:
+
+Запустите из корня проекта. Сборка выполняется без BuildKit, по одному сервису:
+
 ```bash
-docker  compose  up  -d  --build
+DOCKER_BUILDKIT=0 COMPOSE_PARALLEL_LIMIT=1 docker compose up -d --build --wait
 ```
 
 Swagger: http://localhost:8080/swagger-ui/index.html
 
-Логи сервера:
+Зарегистрируйтесь через `POST /api/auth/register`, затем войдите через `POST /api/auth/login`. Скопируйте `accessToken` из ответа и вставьте его в **Authorize** в Swagger.
+
+Логи основного сервиса:
+
 ```bash
-docker  compose  logs  -f  server
+docker compose logs -f travel-service
 ```
 
 Остановка:
+
 ```bash
-docker  compose  down
+docker compose down
 ```
 
 ## Проверка работы
-В Swagger создайте поездку через `POST /api/trips`, затем рассчитайте и сохраните маршрут через `POST /api/trips/{tripId}/routes`. Получить его можно через `GET /api/trips/{tripId}/routes/{routeId}`.
-Для анализа текста используйте `POST /api/recommendations/context`. Если город не указан, передайте `latitude` и `longitude`.
+
+После авторизации в Swagger:
+
+1. Создайте поездку через `POST /api/trips`.
+2. Сохраните маршрут через `POST /api/trips/{tripId}/routes`, затем откройте его через `GET /api/trips/{tripId}/routes/{routeId}`.
+3. Для автоматического подбора отправьте название маршрута и пожелания через `POST /api/trips/{tripId}/generations`. Если город не указан, передайте `latitude` и `longitude`.
+4. Проверяйте результат через `GET /api/generations/{id}`: при `COMPLETED` маршрут доступен по `routeId`, при `FAILED` причина указана в `error`.
 
 ## Тесты
-Для тестов нужны Java 25 и запущенный Docker Desktop. Команды выполняются из папки `server`.
 
-Проверки API и настоящего PostgreSQL во временном контейнере, без обращения к внешним API:
+Нужны Java 25 и запущенный Docker Desktop. Команды выполняются из папки `server`.
+
+Тесты с временным PostgreSQL и проверка стиля, без внешних API:
+
 ```bash
-./gradlew test
+./gradlew test ktlintCheck
 ```
 
-Проверки расчёта и сохранения маршрутов с настоящими Geoapify и PostgreSQL:
+Проверки с настоящими Geoapify и PostgreSQL:
+
 ```bash
-set -a
-source ../.env
-set +a
-./gradlew externalTest
+./gradlew :travel-service:externalTest
 ```
 
-Для `externalTest` нужны интернет и действующий `GEOAPIFY_API_KEY` в `.env`.
+Полный сценарий через несколько сервисов, включая ошибки:
+
+```bash
+./gradlew :travel-service:systemTest
+```
+
+Для двух последних команд нужны запущенный backend, интернет и действующие API-ключи в `.env`. `systemTest` временно останавливает и перезапускает сервисы.
