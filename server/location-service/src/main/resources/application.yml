@@ -1,0 +1,18 @@
+spring:
+  main:
+    web-application-type: none
+  application:
+    name: location-service
+  lifecycle:
+    timeout-per-shutdown-phase: 60s
+server:
+  port: 8081
+  shutdown: graceful
+grpc:
+  port: 9091
+http:
+  connect-timeout-ms: 5000
+  read-timeout-ms: 15000
+geoapify:
+  base-url: ${GEOAPIFY_BASE_URL:https://api.geoapify.com}
+  api-key: ${GEOAPIFY_API_KEY:}

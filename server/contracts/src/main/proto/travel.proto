@@ -1,0 +1,31 @@
+syntax = "proto3";
+package travel;
+option java_package = "ru.travelplanner.grpc";
+option java_multiple_files = true;
+message Point { double latitude = 1; double longitude = 2; }
+message Bounds { double west = 1; double south = 2; double east = 3; double north = 4; }
+message Location {
+  string id = 1; string name = 2; string address = 3;
+  double latitude = 4; double longitude = 5; Bounds bounds = 6;
+}
+message Locations { repeated Location locations = 1; }
+message Query { string text = 1; }
+message PlaceQuery { string text = 1; Location city = 2; }
+message NearbyQuery { Point center = 1; int32 radius_meters = 2; repeated string categories = 3; }
+message RoutePoints { repeated Point points = 1; }
+message Path { repeated Point points = 1; }
+message WalkingRoute { double distance_meters = 1; double duration_seconds = 2; repeated Path paths = 3; }
+message TravelPreferences {
+  optional string city = 1; optional string location_query = 2;
+  int32 duration_minutes = 3; double max_distance_km = 4;
+  repeated string interests = 5; repeated string categories = 6;
+  repeated string required_places = 7;
+}
+service RecommendationApi { rpc Parse(Query) returns (TravelPreferences); }
+service LocationApi {
+  rpc FindCity(Point) returns (Location);
+  rpc FindCities(Query) returns (Locations);
+  rpc FindPlaces(PlaceQuery) returns (Locations);
+  rpc FindNearby(NearbyQuery) returns (Locations);
+  rpc Calculate(RoutePoints) returns (WalkingRoute);
+}
