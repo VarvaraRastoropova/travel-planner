@@ -148,3 +148,6 @@ private fun marker(text: String, color: Int): Bitmap {
 
 @Composable
 actual fun BackNavigation(enabled: Boolean, onBack: () -> Unit) { BackHandler(enabled, onBack) }
+
+@Composable
+actual fun NativeConfirmation(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit): Boolean = false

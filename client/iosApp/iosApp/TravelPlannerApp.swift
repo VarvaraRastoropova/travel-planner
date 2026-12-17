@@ -30,6 +30,7 @@ struct TravelPlannerApp: App {
     var body: some Scene {
         WindowGroup {
             ClientView(services: delegate.services)
+                .ignoresSafeArea(.container, edges: .bottom)
                 .background(Color(red: 244.0 / 255, green: 248.0 / 255, blue: 252.0 / 255).ignoresSafeArea(.container))
                 .ignoresSafeArea(.keyboard)
                 .preferredColorScheme(.light)

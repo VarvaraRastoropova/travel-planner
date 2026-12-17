@@ -19,3 +19,6 @@ expect fun RouteMap(points: List<RoutePoint>, paths: List<List<RoutePoint>>, loc
 
 @Composable
 expect fun BackNavigation(enabled: Boolean, onBack: () -> Unit)
+
+@Composable
+expect fun NativeConfirmation(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit): Boolean

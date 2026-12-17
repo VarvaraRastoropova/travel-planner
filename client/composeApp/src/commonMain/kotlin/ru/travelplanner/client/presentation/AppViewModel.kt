@@ -99,6 +99,7 @@ class AppViewModel(private var platform: PlatformServices) : ViewModel() {
             val trip = if (existing == null) api.createTrip(state.tripName.trim()) else api.renameTrip(existing, state.tripName.trim())
             val trips = state.trips.filterNot { it.id == trip.id } + trip
             state = state.copy(trips = trips.sortedByDescending { it.createdAt }, trip = if (state.trip?.id == trip.id) trip else state.trip, tripName = "")
+            if (existing == null) selectTrip(trip)
             onSaved()
         }
     }
@@ -113,8 +114,12 @@ class AppViewModel(private var platform: PlatformServices) : ViewModel() {
     }
 
     fun openTrip(trip: Trip) {
-        state = state.copy(screen = Screen.TRIP, mapExpanded = false, trip = trip, routes = emptyList(), route = null, error = null, notice = null)
+        selectTrip(trip)
         loadRoutes()
+    }
+
+    private fun selectTrip(trip: Trip) {
+        state = state.copy(screen = Screen.TRIP, mapExpanded = false, trip = trip, routes = emptyList(), route = null, error = null, notice = null)
     }
 
     private fun loadRoutes() {

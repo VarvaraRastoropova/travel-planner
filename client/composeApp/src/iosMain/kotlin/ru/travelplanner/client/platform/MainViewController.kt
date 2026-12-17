@@ -8,6 +8,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import androidx.compose.ui.window.ComposeUIViewController
+import platform.UIKit.UIAlertAction
+import platform.UIKit.UIAlertActionStyleCancel
+import platform.UIKit.UIAlertActionStyleDestructive
+import platform.UIKit.UIAlertController
+import platform.UIKit.UIAlertControllerStyleAlert
+import platform.UIKit.UIApplication
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 import ru.travelplanner.client.data.RoutePoint
@@ -49,3 +55,20 @@ actual fun RouteMap(points: List<RoutePoint>, paths: List<List<RoutePoint>>, loc
 
 @Composable
 actual fun BackNavigation(enabled: Boolean, onBack: () -> Unit) {}
+
+@Composable
+actual fun NativeConfirmation(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit): Boolean {
+    val presenter = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return false
+    val currentDismiss by rememberUpdatedState(onDismiss)
+    val currentConfirm by rememberUpdatedState(onConfirm)
+    DisposableEffect(presenter, title, text, action) {
+        val alert = UIAlertController.alertControllerWithTitle(title, text, UIAlertControllerStyleAlert)
+        alert.addAction(UIAlertAction.actionWithTitle("Отмена", UIAlertActionStyleCancel) { currentDismiss() })
+        alert.addAction(UIAlertAction.actionWithTitle(action, UIAlertActionStyleDestructive) { currentConfirm() })
+        presenter.presentViewController(alert, animated = true, completion = null)
+        onDispose {
+            if (alert.presentingViewController != null) alert.dismissViewControllerAnimated(true, completion = null)
+        }
+    }
+    return true
+}

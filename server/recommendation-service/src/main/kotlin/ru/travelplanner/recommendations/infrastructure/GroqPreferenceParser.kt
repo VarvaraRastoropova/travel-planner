@@ -93,8 +93,25 @@ class GroqPreferenceParser(private val groq: GroqJsonClient, private val objectM
 
         try {
             val parsed = objectMapper.readValue(groq.complete(text, instructions), Preferences::class.java)
+            val searches = if (parsed.searches.isEmpty() &&
+                parsed.requiredPlaces.isEmpty() &&
+                parsed.walkArea == null &&
+                parsed.walkingOnly
+            ) {
+                listOf(
+                    PlaceSearch("достопримечательности", mapOf("tourism" to "attraction")),
+                    PlaceSearch(
+                        "парки",
+                        mapOf(
+                            "leisure" to "park",
+                        ),
+                    ),
+                )
+            } else {
+                parsed.searches.map(::prepareSearch)
+            }
             val preferences = parsed.copy(
-                searches = parsed.searches.map(::prepareSearch),
+                searches = searches,
                 startingSearch = parsed.startingSearch?.let(::prepareSearch),
             )
             if (preferences.searches.size > 6) throw ExternalServiceException("Error: Groq returned too many place searches.")

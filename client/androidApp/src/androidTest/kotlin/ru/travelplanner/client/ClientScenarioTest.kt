@@ -48,6 +48,8 @@ class ClientScenarioTest {
         field("Название", "Прогулка по Петербургу")
         shot("05-create-trip")
         click("Сохранить")
+        waitText("Выбрать точки на карте")
+        click("Назад")
         waitTrips()
         tripMenu("Переименовать")
         field("Название", "Прогулка по центру")
@@ -103,7 +105,7 @@ class ClientScenarioTest {
         click("Отмена")
         Thread.sleep(12_000)
         ui.onNodeWithText("Маршрут сохранён.").assertDoesNotExist()
-        ui.onNodeWithTag("mapExpand").performClick()
+        ui.onNodeWithTag("mapHandle").performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 200f), 500) }
         ui.onNodeWithText("Изменить маршрут").assertDoesNotExist()
         shot("expanded-map-route")
         click("Назад")
@@ -152,8 +154,9 @@ class ClientScenarioTest {
             keyboard.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
         }
         click("Построить и сохранить маршрут")
-        waitText("Не удалось построить маршрут", 260_000)
+        waitText("Ошибка построения маршрута", 260_000)
         shot("generation-error")
+        click("Закрыть")
         click("Изменить пожелания")
         ui.onNodeWithTag("Ваши пожелания").assertTextContains(ambiguousWishes)
         shot("preserved-wishes")
@@ -235,7 +238,7 @@ class ClientScenarioTest {
     }
 
     private fun click(text: String) {
-        val node = ui.onNodeWithText(text)
+        val node = if (text == "Назад") ui.onNodeWithContentDescription(text) else ui.onNodeWithText(text)
         runCatching { node.performScrollTo() }
         node.performClick()
         ui.waitForIdle()
