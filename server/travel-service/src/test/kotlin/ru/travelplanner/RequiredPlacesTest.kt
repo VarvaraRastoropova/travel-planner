@@ -20,27 +20,33 @@ class RequiredPlacesTest {
     @Test
     fun keepsNamedPlaceBeforeAdditionalRecommendations() {
         val stops = RouteStopSelector.select(start, listOf(mausoleum), listOf(listOf(cafe, otherCafe)), 6)
-        assertEquals(listOf(mausoleum, cafe), stops.places.take(stops.minimumCount))
-        assertEquals(listOf(otherCafe), stops.places.drop(stops.minimumCount))
+        assertEquals(listOf(mausoleum, cafe), stops)
     }
 
     @Test
     fun acceptsOnlyNamedPlacesWithoutGenericCategories() {
         val stops = RouteStopSelector.select(start, listOf(mausoleum), emptyList(), 6)
-        assertEquals(listOf(mausoleum), stops.places)
-        assertEquals(1, stops.minimumCount)
+        assertEquals(listOf(mausoleum), stops)
     }
 
     @Test
     fun doesNotDuplicateTheSameRequiredPlace() {
         val stops = RouteStopSelector.select(start, listOf(mausoleum, mausoleum), emptyList(), 6)
-        assertEquals(listOf(mausoleum), stops.places)
+        assertEquals(listOf(mausoleum), stops)
     }
 
     @Test
     fun doesNotAddAnotherPlaceWhenRequiredStopAlreadyMatchesCategory() {
         val stops = RouteStopSelector.select(start, listOf(mausoleum), listOf(listOf(mausoleum)), 1)
-        assertEquals(listOf(mausoleum), stops.places)
+        assertEquals(listOf(mausoleum), stops)
+    }
+
+    @Test
+    fun selectsTwoDifferentPlacesForTwoVisits() {
+        val duplicateCafe = cafe.copy(id = "duplicate-cafe")
+        val groups = listOf(listOf(cafe, duplicateCafe, otherCafe))
+        val stops = RouteStopSelector.select(start, emptyList(), groups, 6, visitCounts = listOf(2))
+        assertEquals(listOf(cafe, otherCafe), stops)
     }
 
     @Test
@@ -51,7 +57,7 @@ class RequiredPlacesTest {
     }
 
     @Test
-    fun mergesNearbyRecordsForTheSameLandmarkAndExcludesDistantPlaces() {
+    fun choosesNearestLandmarkAndExcludesDistantPlaces() {
         val resolved = RequiredPlaceResolver.resolve("мавзолей", listOf(mausoleum, duplicate, otherMausoleum), start, 1000.0)
         assertEquals(mausoleum, resolved)
     }
@@ -62,10 +68,9 @@ class RequiredPlacesTest {
     }
 
     @Test
-    fun rejectsAmbiguousRequiredPlace() {
-        assertThrows(IllegalArgumentException::class.java) {
-            RequiredPlaceResolver.resolve("мавзолей", listOf(mausoleum, otherMausoleum), start, 10000.0)
-        }
+    fun choosesNearestWhenSeveralRequiredPlacesMatch() {
+        val place = RequiredPlaceResolver.resolve("мавзолей", listOf(otherMausoleum, mausoleum), start, 10000.0)
+        assertEquals(mausoleum, place)
     }
 
     @Test

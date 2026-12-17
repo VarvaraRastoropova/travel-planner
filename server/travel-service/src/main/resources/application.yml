@@ -36,14 +36,13 @@ auth:
 services:
   location: ${LOCATION_SERVICE:localhost:9091}
   recommendation: ${RECOMMENDATION_SERVICE:localhost:9093}
-  timeout-seconds: ${SERVICE_TIMEOUT_SECONDS:45}
+  timeout-seconds: ${SERVICE_TIMEOUT_SECONDS:75}
 generation:
   topic: route-generation
   timeout-seconds: 180
   lease-seconds: 600
   publish-delay-ms: 3000
-  max-stops: 6
-  visit-minutes: 20
+  max-stops: 12
 logging:
   level:
     org.apache.kafka: WARN

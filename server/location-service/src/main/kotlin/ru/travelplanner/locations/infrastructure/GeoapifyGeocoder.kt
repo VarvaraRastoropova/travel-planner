@@ -2,7 +2,6 @@ package ru.travelplanner.locations.infrastructure
 
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
-import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClientException
 import ru.travelplanner.errors.ExternalServiceException
 import ru.travelplanner.errors.NotFoundException
@@ -10,19 +9,24 @@ import ru.travelplanner.infrastructure.HttpRequests
 import ru.travelplanner.infrastructure.createHttpClient
 import ru.travelplanner.locations.domain.FoundLocation
 import ru.travelplanner.locations.domain.LocationBounds
-import ru.travelplanner.locations.domain.LocationProvider
+import ru.travelplanner.locations.domain.LocationQueries
 import tools.jackson.databind.JsonNode
 
 @Component
-class GeoapifyLocationProvider(
+class GeoapifyGeocoder(
     @Value("\${http.connect-timeout-ms}") connectTimeout: Int,
     @Value("\${http.read-timeout-ms}") readTimeout: Int,
     @Value("\${geoapify.base-url}") baseUrl: String,
     @Value("\${geoapify.api-key}") private val apiKey: String,
-) : LocationProvider {
+) {
     private val client = createHttpClient(baseUrl, connectTimeout, readTimeout)
 
-    override fun findCity(latitude: Double, longitude: Double): FoundLocation {
+    fun describePoint(latitude: Double, longitude: Double): FoundLocation = requestLocations(
+        "/v1/geocode/reverse",
+        mapOf("lat" to latitude.toString(), "lon" to longitude.toString(), "limit" to "1"),
+    ).firstOrNull() ?: throw NotFoundException("Error: Place was not found for these coordinates.")
+
+    fun findCity(latitude: Double, longitude: Double): FoundLocation {
         val cities = requestLocations(
             "/v1/geocode/reverse",
             mapOf(
@@ -35,67 +39,28 @@ class GeoapifyLocationProvider(
         return cities.firstOrNull() ?: throw NotFoundException("Error: City was not found for these coordinates.")
     }
 
-    override fun findCities(query: String): List<FoundLocation> = requestLocations(
+    fun findCities(query: String): List<FoundLocation> = requestLocations(
         "/v1/geocode/search",
         mapOf(
-            "text" to query,
+            "text" to LocationQueries.city(query),
             "type" to "city",
             "bias" to "countrycode:none",
             "limit" to "5",
         ),
-    )
+    ).distinctBy { location -> location.bounds ?: (location.latitude to location.longitude) }
 
-    override fun findPlaces(query: String, city: FoundLocation): List<FoundLocation> {
+    fun findPlaces(query: String, city: FoundLocation): List<FoundLocation> {
         val bounds = city.bounds ?: throw ExternalServiceException("Error: City search bounds are missing.")
-        val filter = "rect:${bounds.west},${bounds.south},${bounds.east},${bounds.north}"
-
         return requestLocations(
             "/v1/geocode/search",
             mapOf(
                 "text" to "$query, ${city.name}",
-                "filter" to filter,
+                "filter" to "rect:${bounds.west},${bounds.south},${bounds.east},${bounds.north}",
                 "bias" to "countrycode:none",
                 "limit" to "5",
             ),
             placesOnly = true,
         )
-    }
-
-    override fun findNearby(latitude: Double, longitude: Double, radiusMeters: Int, categories: List<String>): List<FoundLocation> {
-        if (apiKey.isBlank()) {
-            throw ExternalServiceException("Error: Geoapify API key is not configured.")
-        }
-
-        val response = try {
-            HttpRequests.execute {
-                client.get()
-                    .uri { builder ->
-                        builder.path("/v2/places")
-                            .queryParam("apiKey", apiKey)
-                            .queryParam("categories", categories.joinToString(","))
-                            .queryParam("filter", "circle:$longitude,$latitude,$radiusMeters")
-                            .queryParam("bias", "proximity:$longitude,$latitude")
-                            .queryParam("limit", 20)
-                            .build()
-                    }
-                    .retrieve()
-                    .body(JsonNode::class.java)
-            }
-        } catch (_: HttpClientErrorException.BadRequest) {
-            throw IllegalArgumentException("Error: Geoapify rejected the place search parameters.")
-        } catch (_: RestClientException) {
-            throw ExternalServiceException("Error: Geoapify place search failed.")
-        }
-
-        val features = response?.get("features")
-
-        if (features == null || !features.isArray) {
-            throw ExternalServiceException("Error: Geoapify returned an invalid place search response.")
-        }
-
-        return features.asSequence().map { feature ->
-            toLocation(feature.path("properties"))
-        }.toList()
     }
 
     private fun requestLocations(path: String, parameters: Map<String, String>, placesOnly: Boolean = false): List<FoundLocation> {
@@ -109,6 +74,7 @@ class GeoapifyLocationProvider(
                     .uri { builder ->
                         builder.path(path)
                             .queryParam("format", "json")
+                            .queryParam("lang", "ru")
                             .queryParam("apiKey", apiKey)
 
                         parameters.forEach { (name, value) ->
@@ -130,17 +96,25 @@ class GeoapifyLocationProvider(
             throw ExternalServiceException("Error: Geoapify returned an invalid response.")
         }
 
-        return results.asSequence().filter { result ->
+        val locations = results.filter {
+            !placesOnly || it.path("result_type").asString("") !in setOf("city", "state", "county", "country", "postcode")
+        }.map { it to toLocation(it) }
+        return locations.filterIndexed { index, (result, location) ->
             !placesOnly ||
-                result.path("result_type").asString("") !in setOf("city", "state", "county", "country", "postcode")
-        }.map { result -> toLocation(result) }.toList()
+                result.path("result_type").asString() != "street" ||
+                locations.take(index).none { (previous, candidate) ->
+                    previous.path("result_type").asString() == "street" &&
+                        previous.path("city").asString() == result.path("city").asString() &&
+                        GeocodingMatches.sameStreet(location, candidate)
+                }
+        }.map { it.second }
     }
 
     private fun toLocation(result: JsonNode): FoundLocation {
         val id = result.path("place_id").asString("")
         val address = result.path("formatted").asString("")
         val name = result.path("name").asString("")
-            .ifBlank { result.path("city").asString("") }
+            .ifBlank { result.path("address_line1").asString("") }
             .ifBlank { address }
 
         if (

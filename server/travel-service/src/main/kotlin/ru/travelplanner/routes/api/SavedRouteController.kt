@@ -3,6 +3,7 @@ package ru.travelplanner.routes.api
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -38,6 +39,14 @@ class SavedRouteController(private val routeService: RouteService) {
         @RequestBody request: UpdateRouteRequest,
         principal: Principal,
     ): SavedRoute = routeService.update(tripId, routeId, request.name, request.points, request.version, UUID.fromString(principal.name))
+
+    @PatchMapping("/{routeId}/name")
+    fun rename(
+        @PathVariable tripId: UUID,
+        @PathVariable routeId: UUID,
+        @RequestBody request: RenameRouteRequest,
+        principal: Principal,
+    ): SavedRoute = routeService.rename(tripId, routeId, request.name, request.version, UUID.fromString(principal.name))
 
     @DeleteMapping("/{routeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

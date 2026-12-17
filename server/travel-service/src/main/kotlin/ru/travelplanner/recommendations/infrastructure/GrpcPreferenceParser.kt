@@ -3,6 +3,8 @@ package ru.travelplanner.recommendations.infrastructure
 import jakarta.annotation.PreDestroy
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
+import ru.travelplanner.grpc.FoodVenue
+import ru.travelplanner.grpc.FoodVenueQuery
 import ru.travelplanner.grpc.GrpcChannels
 import ru.travelplanner.grpc.GrpcErrors
 import ru.travelplanner.grpc.GrpcMapping
@@ -20,9 +22,15 @@ class GrpcPreferenceParser(
     private val channel = GrpcChannels.create(target)
 
     override fun parse(text: String): Preferences = GrpcErrors.client {
-        val stub = RecommendationApiGrpc.newBlockingStub(channel).withDeadlineAfter(timeout, TimeUnit.SECONDS)
-        GrpcMapping.preferences(stub.parse(Query.newBuilder().setText(text).build()))
+        GrpcMapping.preferences(stub().parse(Query.newBuilder().setText(text).build()))
     }
+
+    fun findFoodVenues(city: String, dish: String): List<FoodVenue> = GrpcErrors.client {
+        stub().findFoodVenues(FoodVenueQuery.newBuilder().setCity(city).setDish(dish).build()).venuesList
+    }
+
+    private fun stub(): RecommendationApiGrpc.RecommendationApiBlockingStub =
+        RecommendationApiGrpc.newBlockingStub(channel).withDeadlineAfter(timeout, TimeUnit.SECONDS)
 
     @PreDestroy
     fun close() {

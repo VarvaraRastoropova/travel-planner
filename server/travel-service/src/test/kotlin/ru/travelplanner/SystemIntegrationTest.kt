@@ -52,6 +52,331 @@ class SystemIntegrationTest {
     }
 
     @Test
+    fun startsAtRequestedVenueTypeAndVisitsOnlyTheDestination() {
+        val job = awaitJob(
+            request(
+                "POST",
+                "/api/trips/$tripId/generations",
+                mapOf(
+                    "name" to "Store to a restaurant",
+                    "text" to "хочу попасть из строительного магазина в теремок в питере",
+                    "latitude" to 37.785834,
+                    "longitude" to -122.406417,
+                ),
+                202,
+            ).path("id").asString(),
+        )
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val points = route.path("points")
+        assertEquals(2, points.size(), route.toString())
+        val stores = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf("latitude" to 59.938732, "longitude" to 30.316229, "radiusMeters" to 5000, "tags" to mapOf("shop" to "doityourself")),
+            200,
+        )
+        val origin = points.path(0)
+        assertTrue(
+            stores.any {
+                kotlin.math.abs(it.path("latitude").asDouble() - origin.path("latitude").asDouble()) < 0.00001 &&
+                    kotlin.math.abs(it.path("longitude").asDouble() - origin.path("longitude").asDouble()) < 0.00001
+            },
+            "The route must start at a real hardware store",
+        )
+        assertTrue(points.path(1).path("name").asString().contains("Теремок", ignoreCase = true), route.toString())
+        assertTrue(route.path("preview").path("durationSeconds").asDouble() <= 1800)
+        assertTrue(route.path("preview").path("distanceMeters").asDouble() <= 5000)
+    }
+
+    @Test
+    fun choosesNearestStartingLandmarkAndFindsBrandWithDifferentPunctuation() {
+        val created = request(
+            "POST",
+            "/api/trips/$tripId/generations",
+            mapOf(
+                "name" to "Cathedral to a restaurant",
+                "text" to "хочу дойти от казанского собора до вкусно и точка в Питере",
+                "latitude" to 37.785834,
+                "longitude" to -122.406417,
+            ),
+            202,
+        )
+        val job = awaitJob(created.path("id").asString())
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val points = route.path("points")
+        assertEquals(2, points.size(), route.toString())
+        assertTrue(points.path(0).path("name").asString().contains("Казанск", ignoreCase = true), route.toString())
+        val name = points.last().path("name").asString().lowercase().filter { it.isLetterOrDigit() }
+        assertTrue(name.contains("вкусноиточка"), route.toString())
+        assertTrue(points.all { it.path("latitude").asDouble() in 59.7..60.1 && it.path("longitude").asDouble() in 30.0..30.6 })
+    }
+
+    @Test
+    fun createsAHalfHourWalkWhenTimeIsNotSpecified() {
+        val text = "хочу погулять по Питеру"
+        val job = awaitJob(
+            request(
+                "POST",
+                "/api/trips/$tripId/generations",
+                mapOf("name" to "Half-hour walk", "text" to text),
+                202,
+            ).path("id").asString(),
+        )
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val seconds = route.path("preview").path("durationSeconds").asDouble()
+        assertTrue(seconds in 1620.0..1800.0, "Actual walking time: $seconds seconds")
+        assertTrue(route.path("preview").path("distanceMeters").asDouble() <= 5000)
+    }
+
+    @Test
+    fun generatesRouteToStripClubInSaintPetersburg() {
+        val job = awaitJob(
+            request(
+                "POST",
+                "/api/trips/$tripId/generations",
+                mapOf("name" to "Venue visit in Saint Petersburg", "text" to "хочу зайти в стрип-клуб в Питере"),
+                202,
+            ).path("id").asString(),
+        )
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val start = route.path("points").path(0)
+        val venues = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to start.path("latitude").asDouble(),
+                "longitude" to start.path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("amenity" to "stripclub"),
+            ),
+            200,
+        )
+        val destination = route.path("points").last()
+        assertTrue(
+            venues.any {
+                kotlin.math.abs(it.path("latitude").asDouble() - destination.path("latitude").asDouble()) < 0.00001 &&
+                    kotlin.math.abs(it.path("longitude").asDouble() - destination.path("longitude").asDouble()) < 0.00001
+            },
+            "The destination must match the requested venue type in Saint Petersburg",
+        )
+        assertTrue(route.path("preview").path("durationSeconds").asDouble() <= 1800)
+    }
+
+    @Test
+    fun walksThroughPalaceSquareThenRestaurantAndSauna() {
+        assertSaunaRoute("хочу погулять по дворцовой площади в Питере и потом зайти в ресторан а после него в сауну", true)
+    }
+
+    @Test
+    fun walksThroughParkThenRestaurantAndSauna() {
+        assertSaunaRoute("хочу погулять по парку в Питере и потом зайти в ресторан а после него в сауну", false)
+    }
+
+    private fun assertSaunaRoute(text: String, includesSquare: Boolean) {
+        val created = request(
+            "POST",
+            "/api/trips/$tripId/generations",
+            mapOf("name" to "Walk and sauna", "text" to text),
+            202,
+        )
+        val job = awaitJob(created.path("id").asString())
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val points = route.path("points")
+        if (includesSquare) assertTrue(points.any { it.path("name").asString().contains("Дворцовая площадь") }, route.toString())
+        val saunas = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to points.path(0).path("latitude").asDouble(),
+                "longitude" to points.path(0).path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("leisure" to "sauna"),
+            ),
+            200,
+        )
+        val last = points.last()
+        assertTrue(
+            saunas.any {
+                kotlin.math.abs(it.path("latitude").asDouble() - last.path("latitude").asDouble()) < 0.00001 &&
+                    kotlin.math.abs(it.path("longitude").asDouble() - last.path("longitude").asDouble()) < 0.00001
+            },
+            "The last stop must be a real sauna",
+        )
+        val restaurants = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to points.path(0).path("latitude").asDouble(),
+                "longitude" to points.path(0).path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("amenity" to "restaurant"),
+            ),
+            200,
+        )
+        val restaurant = points.path(points.size() - 2)
+        assertTrue(
+            restaurants.any {
+                kotlin.math.abs(it.path("latitude").asDouble() - restaurant.path("latitude").asDouble()) < 0.00001 &&
+                    kotlin.math.abs(it.path("longitude").asDouble() - restaurant.path("longitude").asDouble()) < 0.00001
+            },
+            "The restaurant must be visited before the sauna",
+        )
+        assertTrue(route.path("preview").path("distanceMeters").asDouble() <= 5000)
+        assertTrue(route.path("preview").path("durationSeconds").asDouble() <= 1800)
+    }
+
+    @Test
+    fun visitsParkThenTeremokThenAquarium() {
+        val text = "Хочу погулять по парку в Питере а потом сходить перекусить в Теремок а после него а океанариум. На маршрут есть 2 часа."
+        val context = request("POST", "/api/recommendations/context", mapOf("text" to text), 200)
+        val preferences = context.path("preferences")
+        assertEquals(0, preferences.path("requiredPlaces").size(), preferences.toString())
+        val searches = preferences.path("searches")
+        assertEquals(3, searches.size(), preferences.toString())
+        assertEquals("park", searches.path(0).path("tags").path("leisure").asString())
+        assertEquals("Теремок", searches.path(1).path("name").asString())
+        assertEquals("aquarium", searches.path(2).path("tags").path("tourism").asString())
+        val created = request(
+            "POST",
+            "/api/trips/$tripId/generations",
+            mapOf("name" to "Park, Teremok and aquarium", "text" to text),
+            202,
+        )
+        val job = awaitJob(created.path("id").asString())
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        assertEquals(4, route.path("points").size(), route.toString())
+        val points = route.path("points")
+        assertTrue(points.path(2).path("name").asString().contains("Теремок", ignoreCase = true), route.toString())
+        assertTrue(points.path(3).path("name").asString().contains("океанариум", ignoreCase = true), route.toString())
+        val park = points.path(1)
+        val parks = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to points.path(0).path("latitude").asDouble(),
+                "longitude" to points.path(0).path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("leisure" to "park"),
+            ),
+            200,
+        )
+        assertTrue(
+            parks.any {
+                kotlin.math.abs(it.path("latitude").asDouble() - park.path("latitude").asDouble()) < 0.00001 &&
+                    kotlin.math.abs(it.path("longitude").asDouble() - park.path("longitude").asDouble()) < 0.00001
+            },
+            "The first stop must be a park returned by Overpass",
+        )
+        assertTrue(route.path("preview").path("distanceMeters").asDouble() <= 5000)
+        assertTrue(route.path("preview").path("durationSeconds").asDouble() + 3 * 1200 <= 7200)
+    }
+
+    @Test
+    fun generatesAndSavesWalkingRouteThroughRealHookahLounge() {
+        val created = request(
+            "POST",
+            "/api/trips/$tripId/generations",
+            mapOf(
+                "name" to "Hookah walk",
+                "text" to "Хочу погулять в Санкт-Петербурге 3 часа, зайти в кальянную и перекусить, пройти не больше 5 км",
+            ),
+            202,
+        )
+        val job = awaitJob(created.path("id").asString())
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val start = route.path("points").path(0)
+        val lounges = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to start.path("latitude").asDouble(),
+                "longitude" to start.path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("amenity" to "hookah_lounge"),
+            ),
+            200,
+        )
+        assertTrue(lounges.size() > 0)
+        assertTrue(
+            route.path("points").any { point ->
+                lounges.any { lounge ->
+                    kotlin.math.abs(point.path("latitude").asDouble() - lounge.path("latitude").asDouble()) < 0.00001 &&
+                        kotlin.math.abs(point.path("longitude").asDouble() - lounge.path("longitude").asDouble()) < 0.00001
+                }
+            },
+            "The saved route does not contain a real hookah lounge",
+        )
+        assertTrue(route.path("preview").path("distanceMeters").asDouble() in 1.0..5000.0)
+        assertTrue(route.path("preview").path("paths").size() > 0)
+    }
+
+    @Test
+    fun includesRealBookshopAndPyshkiInGeneratedRoute() {
+        val created = request(
+            "POST",
+            "/api/trips/$tripId/generations",
+            mapOf(
+                "name" to "Bookshop and pyshki",
+                "text" to "Хочу в Питере поесть пышки и зайти в книжный, погулять 3 часа и пройти до 5 км",
+            ),
+            202,
+        )
+        val job = awaitJob(created.path("id").asString())
+        assertEquals("COMPLETED", job.path("status").asString(), job.toString())
+        val route = request("GET", "/api/trips/$tripId/routes/${job.path("routeId").asString()}", null, 200)
+        val start = route.path("points").path(0)
+        val books = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to start.path("latitude").asDouble(),
+                "longitude" to start.path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("shop" to "books"),
+            ),
+            200,
+        )
+        val pyshki = request(
+            "POST",
+            "/api/locations/nearby",
+            mapOf(
+                "latitude" to start.path("latitude").asDouble(),
+                "longitude" to start.path("longitude").asDouble(),
+                "radiusMeters" to 5000,
+                "tags" to mapOf("amenity" to "fast_food"),
+                "name" to "Пышеч",
+            ),
+            200,
+        )
+        assertTrue(
+            route.path("points").any { point ->
+                pyshki.any { place ->
+                    kotlin.math.abs(point.path("latitude").asDouble() - place.path("latitude").asDouble()) < 0.00001 &&
+                        kotlin.math.abs(point.path("longitude").asDouble() - place.path("longitude").asDouble()) < 0.00001
+                }
+            },
+            "The route does not contain a pyshki venue returned by Overpass",
+        )
+        assertTrue(
+            route.path("points").any { point ->
+                books.any { book ->
+                    kotlin.math.abs(point.path("latitude").asDouble() - book.path("latitude").asDouble()) < 0.00001 &&
+                        kotlin.math.abs(point.path("longitude").asDouble() - book.path("longitude").asDouble()) < 0.00001
+                }
+            },
+            "The route does not contain a bookshop returned by Overpass",
+        )
+        assertTrue(route.path("preview").path("distanceMeters").asDouble() <= 5000)
+    }
+
+    @Test
     @Order(1)
     fun generatesSavesUpdatesAndDeletesRouteThroughAllServices() {
         val created = request(

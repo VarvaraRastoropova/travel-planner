@@ -18,3 +18,10 @@ dependencies {
 }
 tasks.test { useJUnitPlatform { excludeTags("external", "system") } }
 tasks.bootJar { archiveFileName.set("app.jar") }
+
+tasks.register<Test>("externalTest") {
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("external") }
+    outputs.upToDateWhen { false }
+}

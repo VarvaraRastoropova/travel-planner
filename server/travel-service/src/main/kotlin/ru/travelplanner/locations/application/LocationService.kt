@@ -5,9 +5,15 @@ import ru.travelplanner.errors.NotFoundException
 import ru.travelplanner.helpers.RouteHelper
 import ru.travelplanner.locations.domain.FoundLocation
 import ru.travelplanner.locations.domain.LocationProvider
+import ru.travelplanner.locations.domain.PlaceSearchRules
 
 @Service
 class LocationService(private val locationProvider: LocationProvider) {
+    fun describePoint(latitude: Double, longitude: Double): FoundLocation {
+        RouteHelper.validateCoordinates(latitude, longitude)
+        return locationProvider.describePoint(latitude, longitude)
+    }
+
     fun findCity(latitude: Double, longitude: Double): FoundLocation {
         RouteHelper.validateCoordinates(latitude, longitude)
         return locationProvider.findCity(latitude, longitude)
@@ -18,44 +24,24 @@ class LocationService(private val locationProvider: LocationProvider) {
         return locationProvider.findCities(preparedQuery)
     }
 
-    fun findPlaces(query: String, city: String): List<FoundLocation> {
+    fun findPlaces(query: String, city: String?, latitude: Double?, longitude: Double?): List<FoundLocation> {
         val preparedQuery = prepareQuery(query)
+        if (city.isNullOrBlank()) {
+            require(latitude != null && longitude != null) { "Error: Specify a city or provide your coordinates." }
+            return locationProvider.findPlaces(preparedQuery, findCity(latitude, longitude))
+        }
+
         val cities = findCities(city)
-
-        if (cities.isEmpty()) {
-            throw NotFoundException("Error: City not found.")
-        }
-
-        require(cities.size == 1) {
-            "Error: Specify a city name that identifies exactly one city."
-        }
-
+        if (cities.isEmpty()) throw NotFoundException("Error: City not found.")
+        require(cities.size == 1) { "Error: Specify a city name that identifies exactly one city." }
         return locationProvider.findPlaces(preparedQuery, cities.single())
     }
 
-    fun findNearby(latitude: Double, longitude: Double, radiusMeters: Int, categories: List<String>): List<FoundLocation> {
+    fun findNearby(latitude: Double, longitude: Double, radiusMeters: Int, tags: Map<String, String>, name: String?): List<FoundLocation> {
         RouteHelper.validateCoordinates(latitude, longitude)
-
-        require(radiusMeters in 100..10000) {
-            "Error: Search radius must be between 100 and 10000 meters."
-        }
-
-        require(categories.isNotEmpty() && categories.size <= 10) {
-            "Error: Specify between 1 and 10 categories."
-        }
-
-        val preparedCategories = categories.map { it.trim() }.distinct()
-
-        require(preparedCategories.all { it.isNotBlank() && it.length <= 120 }) {
-            "Error: Category must contain between 1 and 120 characters."
-        }
-
-        return locationProvider.findNearby(
-            latitude = latitude,
-            longitude = longitude,
-            radiusMeters = radiusMeters,
-            categories = preparedCategories,
-        )
+        require(radiusMeters in 100..10000) { "Error: Search radius must be between 100 and 10000 meters." }
+        PlaceSearchRules.validate(tags, name)
+        return locationProvider.findNearby(latitude, longitude, radiusMeters, tags, name)
     }
 
     private fun prepareQuery(query: String): String {

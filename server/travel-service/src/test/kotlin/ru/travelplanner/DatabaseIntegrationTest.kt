@@ -17,6 +17,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -82,6 +83,32 @@ class DatabaseIntegrationTest {
         builder.apply<org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder>(springSecurity())
         builder.defaultRequest<org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder>(get("/").with(user(ownerId.toString())))
         mockMvc = builder.build()
+    }
+
+    @Test
+    fun renamesRouteWithoutCallingRoutingAndRejectsStaleVersion() {
+        val trip = tripRepository.create("Rename trip", ownerId)
+        val points = listOf(RoutePoint(55.7535908, 37.6215013), RoutePoint(55.752523, 37.623086))
+        val preview = CalculatedRoute(187.0, 170.0, listOf(points))
+        val route = routeRepository.save(SavedRoute(UUID.randomUUID(), trip.id, "Original", points, preview, Instant.now()))
+        mockMvc.perform(
+            patch("/api/trips/${trip.id}/routes/${route.id}/name").with(user(ownerId.toString()))
+                .contentType(MediaType.APPLICATION_JSON).content("""{"name":"Renamed","version":0}"""),
+        )
+            .andExpect(status().isOk).andExpect(jsonPath("$.name").value("Renamed")).andExpect(jsonPath("$.version").value(1))
+        val saved = requireNotNull(routeRepository.findById(trip.id, route.id))
+        assertEquals(points, saved.points)
+        assertEquals(preview, saved.preview)
+        mockMvc.perform(
+            patch("/api/trips/${trip.id}/routes/${route.id}/name").with(user(ownerId.toString()))
+                .contentType(MediaType.APPLICATION_JSON).content("""{"name":"Outdated","version":0}"""),
+        )
+            .andExpect(status().isConflict)
+        mockMvc.perform(
+            patch("/api/trips/${trip.id}/routes/${route.id}/name").with(user(UUID.randomUUID().toString()))
+                .contentType(MediaType.APPLICATION_JSON).content("""{"name":"Other owner","version":1}"""),
+        )
+            .andExpect(status().isNotFound)
     }
 
     @Test

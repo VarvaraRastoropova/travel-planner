@@ -18,3 +18,6 @@ groq:
   api-key: ${GROQ_API_KEY:}
   model: ${GROQ_MODEL:qwen/qwen3.8-27b}
   max-completion-tokens: ${GROQ_MAX_COMPLETION_TOKENS:512}
+tavily:
+  base-url: ${TAVILY_BASE_URL:https://api.tavily.com}
+  api-key: ${TAVILY_API_KEY:}

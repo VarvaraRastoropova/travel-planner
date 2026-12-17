@@ -24,6 +24,10 @@ class GrpcLocationProvider(
     private fun stub(): LocationApiGrpc.LocationApiBlockingStub =
         LocationApiGrpc.newBlockingStub(channel).withDeadlineAfter(timeout, TimeUnit.SECONDS)
 
+    override fun describePoint(latitude: Double, longitude: Double): FoundLocation = GrpcErrors.client {
+        GrpcMapping.location(stub().describePoint(Point.newBuilder().setLatitude(latitude).setLongitude(longitude).build()))
+    }
+
     override fun findCity(latitude: Double, longitude: Double): FoundLocation = GrpcErrors.client {
         GrpcMapping.location(stub().findCity(Point.newBuilder().setLatitude(latitude).setLongitude(longitude).build()))
     }
@@ -38,12 +42,19 @@ class GrpcLocationProvider(
         }
     }
 
-    override fun findNearby(latitude: Double, longitude: Double, radiusMeters: Int, categories: List<String>): List<FoundLocation> =
-        GrpcErrors.client {
-            val center = Point.newBuilder().setLatitude(latitude).setLongitude(longitude)
-            stub().findNearby(NearbyQuery.newBuilder().setCenter(center).setRadiusMeters(radiusMeters).addAllCategories(categories).build())
-                .locationsList.map { GrpcMapping.location(it) }
-        }
+    override fun findNearby(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Int,
+        tags: Map<String, String>,
+        name: String?,
+    ): List<FoundLocation> = GrpcErrors.client {
+        val center = Point.newBuilder().setLatitude(latitude).setLongitude(longitude)
+        val query = NearbyQuery.newBuilder().setCenter(center).setRadiusMeters(radiusMeters).putAllTags(tags)
+        name?.let { query.name = it }
+        stub().findNearby(query.build())
+            .locationsList.map { GrpcMapping.location(it) }
+    }
 
     @PreDestroy
     fun close() {

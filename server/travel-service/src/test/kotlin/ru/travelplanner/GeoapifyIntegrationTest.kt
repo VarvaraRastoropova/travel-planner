@@ -72,13 +72,21 @@ class GeoapifyIntegrationTest {
     }
 
     @Test
+    fun findsHookahLoungesByTypeWithoutANameFilter() {
+        val places = locationProvider.findNearby(59.9387, 30.3162, 5000, mapOf("amenity" to "hookah_lounge"))
+        assertTrue(places.isNotEmpty())
+        assertTrue(places.all { it.id.startsWith("osm:") && it.name.isNotBlank() })
+        assertTrue(places.any { !it.name.contains("кальян", ignoreCase = true) })
+    }
+
+    @Test
     fun savesWalkingRouteWithOnlyResolvedRequiredPlace() {
         val start = RoutePoint(55.7535908, 37.6215013)
         val city = locationProvider.findCities("Москва").single()
         val candidates = locationProvider.findPlaces("мавзолей", city)
         val place = RequiredPlaceResolver.resolve("мавзолей", candidates, start, 1000.0)
         val selected = RouteStopSelector.select(start, listOf(place), emptyList(), 6)
-        val routePoints = listOf(start) + selected.places.map { RoutePoint(it.latitude, it.longitude, it.name, it.address) }
+        val routePoints = listOf(start) + selected.map { RoutePoint(it.latitude, it.longitude, it.name, it.address) }
         val trip = tripRepository.create("Required place trip", ownerId)
         val route = routeService.create(trip.id, "Mausoleum route", routePoints, ownerId)
         assertEquals(2, route.points.size)
@@ -188,5 +196,29 @@ class GeoapifyIntegrationTest {
         assertEquals(createdRoute.name, loadedRoute.name)
         assertEquals(createdRoute.points, loadedRoute.points)
         assertEquals(createdRoute.preview, loadedRoute.preview)
+    }
+
+    @Test
+    fun findsNamedBookshopsAndPyshkiVenues() {
+        val books = locationProvider.findNearby(59.9387, 30.3162, 5000, mapOf("shop" to "books"))
+        val pyshki = locationProvider.findNearby(59.9387, 30.3162, 5000, mapOf("amenity" to "fast_food"), "Пышеч")
+        assertTrue(books.isNotEmpty())
+        assertTrue(books.all { it.name.isNotBlank() && it.name != "Saint Petersburg" && it.name != "Санкт-Петербург" })
+        assertTrue(pyshki.isNotEmpty())
+        assertTrue(pyshki.all { it.name.contains("пышеч", ignoreCase = true) })
+        val stops = RouteStopSelector.select(RoutePoint(59.9387, 30.3162), emptyList(), listOf(pyshki, books), 6)
+        assertEquals(2, stops.size)
+        assertTrue(stops.any { place -> pyshki.any { it.id == place.id } })
+        assertTrue(stops.any { place -> books.any { it.id == place.id } })
+    }
+
+    @Test
+    fun resolvesPiterAndNamesCoordinates() {
+        val cities = locationProvider.findCities("Питер")
+        assertEquals(1, cities.size)
+        assertTrue(cities.single().latitude in 59.0..61.0)
+        val place = locationProvider.describePoint(59.9387, 30.3162)
+        assertTrue(place.name.isNotBlank())
+        assertTrue(place.address.isNotBlank())
     }
 }

@@ -86,6 +86,13 @@ class RouteService(
         return routeRepository.update(existing.copy(name = name.trim(), points = points, preview = calculated), version)
     }
 
+    fun rename(tripId: UUID, routeId: UUID, name: String, version: Long, userId: UUID): SavedRoute {
+        require(name.trim().length in 1..120) { "Error: Route name must contain between 1 and 120 characters." }
+        require(version >= 0) { "Error: Route version must not be negative." }
+        val existing = get(tripId, routeId, userId)
+        return routeRepository.update(existing.copy(name = name.trim()), version)
+    }
+
     fun delete(tripId: UUID, routeId: UUID, userId: UUID) {
         checkTripExists(tripId, userId)
         routeRepository.delete(tripId, routeId)

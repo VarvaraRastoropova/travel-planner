@@ -21,11 +21,17 @@ import ru.travelplanner.grpc.RoutePoints
 import ru.travelplanner.grpc.WalkingRoute
 import ru.travelplanner.helpers.RouteHelper
 import ru.travelplanner.locations.domain.LocationProvider
+import ru.travelplanner.locations.domain.PlaceSearchRules
 import ru.travelplanner.routes.domain.RouteProvider
 
 @Component
 class LocationGrpcService(private val locations: LocationProvider, private val routes: RouteProvider) :
     LocationApiGrpcKt.LocationApiCoroutineImplBase() {
+    override suspend fun describePoint(request: Point): Location = GrpcErrors.server {
+        RouteHelper.validateCoordinates(request.latitude, request.longitude)
+        withContext(Dispatchers.IO) { GrpcMapping.location(locations.describePoint(request.latitude, request.longitude)) }
+    }
+
     override suspend fun findCity(request: Point): Location = GrpcErrors.server {
         RouteHelper.validateCoordinates(request.latitude, request.longitude)
         withContext(Dispatchers.IO) { GrpcMapping.location(locations.findCity(request.latitude, request.longitude)) }
@@ -51,10 +57,18 @@ class LocationGrpcService(private val locations: LocationProvider, private val r
 
     override suspend fun findNearby(request: NearbyQuery): Locations = GrpcErrors.server {
         RouteHelper.validateCoordinates(request.center.latitude, request.center.longitude)
-        require(request.radiusMeters in 100..10000 && request.categoriesCount in 1..10) { "Error: Invalid nearby query." }
+        require(!request.hasName() || request.name.isNotBlank() && request.name.length <= 200) { "Error: Invalid place name filter." }
+        require(request.radiusMeters in 100..PlaceSearchRules.nearbyRadiusLimit(request.tagsMap)) { "Error: Invalid nearby query." }
+        PlaceSearchRules.validate(request.tagsMap, if (request.hasName()) request.name else null)
         withContext(Dispatchers.IO) {
             Locations.newBuilder().addAllLocations(
-                locations.findNearby(request.center.latitude, request.center.longitude, request.radiusMeters, request.categoriesList).map {
+                locations.findNearby(
+                    request.center.latitude,
+                    request.center.longitude,
+                    request.radiusMeters,
+                    request.tagsMap,
+                    if (request.hasName()) request.name else null,
+                ).map {
                     GrpcMapping.location(it)
                 },
             ).build()

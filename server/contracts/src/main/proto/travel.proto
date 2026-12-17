@@ -11,18 +11,40 @@ message Location {
 message Locations { repeated Location locations = 1; }
 message Query { string text = 1; }
 message PlaceQuery { string text = 1; Location city = 2; }
-message NearbyQuery { Point center = 1; int32 radius_meters = 2; repeated string categories = 3; }
+message NearbyQuery { Point center = 1; int32 radius_meters = 2; reserved 3; optional string name = 4; map<string, string> tags = 5; }
 message RoutePoints { repeated Point points = 1; }
 message Path { repeated Point points = 1; }
 message WalkingRoute { double distance_meters = 1; double duration_seconds = 2; repeated Path paths = 3; }
+message PlaceSearchQuery {
+  string label = 1;
+  map<string, string> tags = 2;
+  optional string name = 3;
+  optional string food_name_hint = 4;
+  optional int32 visits = 5;
+}
 message TravelPreferences {
   optional string city = 1; optional string location_query = 2;
   int32 duration_minutes = 3; double max_distance_km = 4;
-  repeated string interests = 5; repeated string categories = 6;
+  repeated string interests = 5; reserved 6, 8;
   repeated string required_places = 7;
+  repeated PlaceSearchQuery searches = 9;
+  bool walking_only = 10;
+  PlaceSearchQuery starting_search = 11;
+  bool timed_walk = 12;
+  optional bool duration_specified = 13;
+  optional bool distance_specified = 14;
+  optional string walk_area = 15;
+  bool return_to_start = 16;
 }
-service RecommendationApi { rpc Parse(Query) returns (TravelPreferences); }
+message FoodVenueQuery { string city = 1; string dish = 2; }
+message FoodVenue { string name = 1; string address = 2; string source_url = 3; }
+message FoodVenues { repeated FoodVenue venues = 1; }
+service RecommendationApi {
+  rpc Parse(Query) returns (TravelPreferences);
+  rpc FindFoodVenues(FoodVenueQuery) returns (FoodVenues);
+}
 service LocationApi {
+  rpc DescribePoint(Point) returns (Location);
   rpc FindCity(Point) returns (Location);
   rpc FindCities(Query) returns (Locations);
   rpc FindPlaces(PlaceQuery) returns (Locations);

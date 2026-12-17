@@ -3,6 +3,7 @@ package ru.travelplanner.grpc
 import ru.travelplanner.locations.domain.FoundLocation
 import ru.travelplanner.locations.domain.LocationBounds
 import ru.travelplanner.routes.domain.CalculatedRoute
+import ru.travelplanner.routes.domain.PlaceSearch
 import ru.travelplanner.routes.domain.Preferences
 import ru.travelplanner.routes.domain.RoutePoint
 
@@ -42,8 +43,15 @@ object GrpcMapping {
 
     fun preferences(preferences: Preferences): TravelPreferences {
         val result = TravelPreferences.newBuilder().setDurationMinutes(preferences.durationMinutes)
-            .setMaxDistanceKm(preferences.maxDistanceKm).addAllInterests(preferences.interests).addAllCategories(preferences.categories)
+            .setMaxDistanceKm(preferences.maxDistanceKm).setWalkingOnly(preferences.walkingOnly).addAllInterests(preferences.interests)
+            .setTimedWalk(preferences.timedWalk)
+            .setReturnToStart(preferences.returnToStart)
+            .setDurationSpecified(preferences.durationSpecified)
+            .setDistanceSpecified(preferences.distanceSpecified)
             .addAllRequiredPlaces(preferences.requiredPlaces)
+            .addAllSearches(preferences.searches.map { search(it) })
+        preferences.startingSearch?.let { result.startingSearch = search(it) }
+        preferences.walkArea?.let { result.walkArea = it }
         preferences.city?.let { result.city = it }
         preferences.locationQuery?.let { result.locationQuery = it }
         return result.build()
@@ -55,7 +63,29 @@ object GrpcMapping {
         preferences.durationMinutes,
         preferences.maxDistanceKm,
         preferences.interestsList,
-        preferences.categoriesList,
         preferences.requiredPlacesList,
+        preferences.searchesList.map { search(it) },
+        preferences.walkingOnly,
+        if (preferences.hasStartingSearch()) search(preferences.startingSearch) else null,
+        preferences.timedWalk,
+        !preferences.hasDurationSpecified() || preferences.durationSpecified,
+        !preferences.hasDistanceSpecified() || preferences.distanceSpecified,
+        if (preferences.hasWalkArea()) preferences.walkArea else null,
+        preferences.returnToStart,
+    )
+
+    private fun search(search: PlaceSearch): PlaceSearchQuery =
+        PlaceSearchQuery.newBuilder().setLabel(search.label).putAllTags(search.tags).apply {
+            search.name?.let { setName(it) }
+            search.foodNameHint?.let { setFoodNameHint(it) }
+            if (search.visits != 1) setVisits(search.visits)
+        }.build()
+
+    private fun search(search: PlaceSearchQuery): PlaceSearch = PlaceSearch(
+        search.label,
+        search.tagsMap,
+        if (search.hasName()) search.name else null,
+        if (search.hasFoodNameHint()) search.foodNameHint else null,
+        if (search.hasVisits()) search.visits else 1,
     )
 }
