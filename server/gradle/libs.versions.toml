@@ -1,0 +1,41 @@
+[versions]
+spring-boot = "4.2.0"
+kotlin = "2.4.21"
+springdoc = "3.2.1"
+grpc = "1.84.1"
+grpc-kotlin = "1.5.0"
+protobuf = "4.36.2"
+ktlint = "14.2.0"
+
+[libraries]
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-web = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+
+jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+liquibase = { module = "org.springframework.boot:spring-boot-starter-liquibase" }
+postgresql = { module = "org.postgresql:postgresql" }
+
+springdoc = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+grpc-bom = { module = "io.grpc:grpc-bom", version.ref = "grpc" }
+grpc-netty = { module = "io.grpc:grpc-netty-shaded" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+grpc-stub = { module = "io.grpc:grpc-stub" }
+grpc-kotlin = { module = "io.grpc:grpc-kotlin-stub", version.ref = "grpc-kotlin" }
+protobuf = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
+coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core" }
+spring-security = { module = "org.springframework.boot:spring-boot-starter-security" }
+spring-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
+spring-security-test = { module = "org.springframework.security:spring-security-test" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+protobuf = { id = "com.google.protobuf", version = "0.9.5" }

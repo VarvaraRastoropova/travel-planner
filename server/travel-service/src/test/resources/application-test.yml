@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:17.6:///travel_planner_test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
+  kafka:
+    admin:
+      auto-create: false
+generation:
+  enabled: false
