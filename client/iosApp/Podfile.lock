@@ -1,0 +1,16 @@
+PODS:
+  - YandexMapsMobile (4.45.0-lite)
+
+DEPENDENCIES:
+  - YandexMapsMobile (= 4.45.0-lite)
+
+SPEC REPOS:
+  trunk:
+    - YandexMapsMobile
+
+SPEC CHECKSUMS:
+  YandexMapsMobile: 759612c5927a4149e5079486cf5f1e7fb60abfcb
+
+PODFILE CHECKSUM: dcdd801b9c12ae39cd205d2ae30305103dbb9ee9
+
+COCOAPODS: 1.16.2

@@ -1,0 +1,8 @@
+platform :ios, '16.0'
+use_frameworks!
+
+project 'iosApp.xcodeproj'
+
+target 'iosApp' do
+  pod 'YandexMapsMobile', '4.45.0-lite'
+end

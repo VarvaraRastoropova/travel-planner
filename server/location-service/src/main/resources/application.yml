@@ -1,0 +1,31 @@
+spring:
+  main:
+    web-application-type: none
+  application:
+    name: location-service
+  lifecycle:
+    timeout-per-shutdown-phase: 60s
+server:
+  port: 8081
+  shutdown: graceful
+grpc:
+  port: 9091
+http:
+  connect-timeout-ms: 5000
+  read-timeout-ms: 30000
+geoapify:
+  base-url: ${GEOAPIFY_BASE_URL:https://api.geoapify.com}
+  api-key: ${GEOAPIFY_API_KEY:}
+overpass:
+  cache-seconds: 300
+  connect-timeout-ms: 3000
+  read-timeout-ms: 18000
+  servers:
+    - url: ${OVERPASS_BASE_URL:https://maps.vk.com/osm/tools/overpass/api}
+    - url: ${OVERPASS_EUROPE_URL:https://ovp.dresel.systems/api}
+      bounds:
+        west: -10
+        south: 45
+        east: 40
+        north: 70
+    - url: ${OVERPASS_BACKUP_URL:https://overpass.private.coffee/api}
